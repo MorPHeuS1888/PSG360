@@ -33,9 +33,68 @@ public class PatientController : MonoBehaviour
         leftArmAudioSource = LeftArmWithAudio.GetComponent<AudioSource>();
         leftArmRenderer = LeftArmWithRenderer.GetComponent<SkinnedMeshRenderer>();
         leftHandRestPosition = PatientLeftHand.transform.position;
+        AttachAdditionalBumpsToArmBones();
 
         StartCoroutine(Blink());
         StartCoroutine(MoveHead());
+    }
+
+    private void AttachAdditionalBumpsToArmBones()
+    {
+        Transform upperArmTwist = null;
+        Transform lowerArm = null;
+        Transform lowerArmTwist = null;
+        Transform[] patientTransforms = GetComponentsInChildren<Transform>(true);
+
+        foreach (Transform patientTransform in patientTransforms)
+        {
+            switch (patientTransform.name)
+            {
+                case "upperarm_twist_01_l":
+                    upperArmTwist = patientTransform;
+                    break;
+                case "lowerarm_l":
+                    lowerArm = patientTransform;
+                    break;
+                case "lowerarm_twist_01_l":
+                    lowerArmTwist = patientTransform;
+                    break;
+            }
+        }
+
+        if (upperArmTwist == null || lowerArm == null)
+        {
+            Debug.LogError("Could not attach the additional bumps: left arm bones were not found.", this);
+            return;
+        }
+
+        Transform[] armBones = { upperArmTwist, lowerArm, lowerArmTwist };
+        foreach (Transform patientTransform in patientTransforms)
+        {
+            if (Bump != null && patientTransform.gameObject == Bump)
+                continue;
+
+            if (patientTransform.name != "Bump" && !patientTransform.name.StartsWith("Bump ("))
+                continue;
+
+            Transform closestBone = null;
+            float closestDistance = float.PositiveInfinity;
+            foreach (Transform armBone in armBones)
+            {
+                if (armBone == null)
+                    continue;
+
+                float distance = (patientTransform.position - armBone.position).sqrMagnitude;
+                if (distance < closestDistance)
+                {
+                    closestDistance = distance;
+                    closestBone = armBone;
+                }
+            }
+
+            if (closestBone != null && patientTransform.parent != closestBone)
+                patientTransform.SetParent(closestBone, true);
+        }
     }
 
     // Update is called once per frame
